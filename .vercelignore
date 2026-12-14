@@ -1,0 +1,7 @@
+# Files kept in the repository but not deployed to the public site.
+diff.txt
+server.js
+
+# Internal reference material; only the PDF linked from the site is published.
+/ref/*
+!/ref/CV_20260223_0285-4309_52_05.pdf

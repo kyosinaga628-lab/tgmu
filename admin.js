@@ -86,7 +86,11 @@ function createFormGroup(label, type, value, onChangeFn, options = {}) {
             };
 
             linkBtn.onclick = () => {
-                const url = prompt('URL を入力してください:', 'https://');
+                const url = (prompt('URL を入力してください:', 'https://') || '').trim();
+                if (url && !/^(https?:\/\/|mailto:)/i.test(url)) {
+                    alert('URL は https:// または http:// で始まるものを入力してください。');
+                    return;
+                }
                 if (url) {
                     const start = input.selectionStart;
                     const end = input.selectionEnd;
@@ -684,4 +688,13 @@ function downloadJSON(data) {
 }
 
 // Init
+// Event handlers are bound here (not inline in admin.html) so the CSP can forbid inline script.
+document.getElementById('login-button').addEventListener('click', login);
+document.getElementById('logout-button').addEventListener('click', logout);
+document.getElementById('save-button').addEventListener('click', saveData);
+['password-input', 'github-token-input'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') login();
+    });
+});
 loadData();

@@ -2,6 +2,96 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchData();
 });
 
+// ============================================================
+// Security helpers: everything in data.json is treated as untrusted.
+// ============================================================
+
+const SAFE_LINK_PROTOCOLS = ['http:', 'https:', 'mailto:'];
+const SAFE_MEDIA_PROTOCOLS = ['http:', 'https:'];
+
+// Returns the URL if it resolves to an allowed protocol, otherwise null.
+// Relative paths (e.g. "assets/x.png", "ref/x.pdf") are allowed; they are resolved
+// against a fixed https base so the result does not depend on how the page was opened.
+function safeUrl(url, allowed = SAFE_LINK_PROTOCOLS) {
+    if (typeof url !== 'string' || !url.trim()) return null;
+    try {
+        const parsed = new URL(url.trim(), 'https://relative.invalid/');
+        return allowed.includes(parsed.protocol) ? url.trim() : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+// Only YouTube embed URLs may be framed.
+function safeYouTubeEmbedUrl(url) {
+    if (!safeUrl(url, ['https:'])) return null;
+    const parsed = new URL(url.trim());
+    const hosts = ['www.youtube.com', 'youtube.com', 'www.youtube-nocookie.com'];
+    return hosts.includes(parsed.hostname) && parsed.pathname.startsWith('/embed/') ? parsed.href : null;
+}
+
+function isSafeEmail(email) {
+    return typeof email === 'string' && /^[^\s@<>"'()\\]+@[^\s@<>"'()\\]+\.[^\s@<>"'()\\]+$/.test(email);
+}
+
+// Tags the admin editor produces (bold, line break, link) plus a few harmless ones.
+const ALLOWED_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'BR', 'P', 'SPAN', 'UL', 'OL', 'LI', 'A']);
+// Elements whose content is dropped entirely rather than unwrapped.
+const DROP_TAGS = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'NOSCRIPT', 'SVG', 'MATH', 'TEXTAREA', 'SELECT', 'TITLE']);
+
+// Parses HTML inertly and rebuilds it from allowed tags only. Every attribute is
+// discarded except a validated href on links. Returns a DocumentFragment.
+function sanitizeHtml(html) {
+    const doc = new DOMParser().parseFromString(`<body>${String(html || '')}</body>`, 'text/html');
+    const fragment = document.createDocumentFragment();
+
+    const copyChildren = (from, to) => {
+        from.childNodes.forEach(node => {
+            if (node.nodeType === Node.TEXT_NODE) {
+                to.appendChild(document.createTextNode(node.textContent));
+                return;
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+            const tag = node.tagName.toUpperCase();
+            if (DROP_TAGS.has(tag)) return;
+            if (!ALLOWED_TAGS.has(tag)) {
+                copyChildren(node, to); // unwrap unknown tags, keep their text
+                return;
+            }
+
+            const el = document.createElement(tag.toLowerCase());
+            if (tag === 'A') {
+                const href = safeUrl(node.getAttribute('href'));
+                if (href) {
+                    el.setAttribute('href', href);
+                    el.setAttribute('target', '_blank');
+                    el.setAttribute('rel', 'noopener noreferrer');
+                }
+            }
+            copyChildren(node, el);
+            to.appendChild(el);
+        });
+    };
+
+    copyChildren(doc.body, fragment);
+    return fragment;
+}
+
+function setSanitizedHtml(element, html) {
+    element.replaceChildren(sanitizeHtml(html));
+}
+
+function createExternalLink(url, text, className) {
+    const a = document.createElement('a');
+    if (className) a.className = className;
+    a.href = safeUrl(url) || '#';
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = text;
+    return a;
+}
+
 async function fetchData() {
     try {
         const response = await fetch('data.json');
@@ -23,7 +113,7 @@ function renderSite(data) {
         if (heroSubtitle) heroSubtitle.textContent = data.siteConfig.subtitle || "";
 
         const contactBtn = document.getElementById('contact-button');
-        if (contactBtn && data.siteConfig.contactEmail) {
+        if (contactBtn && isSafeEmail(data.siteConfig.contactEmail)) {
             contactBtn.href = `mailto:${data.siteConfig.contactEmail}`;
         }
 
@@ -38,8 +128,8 @@ function renderSite(data) {
             const card = document.createElement('div');
             card.className = 'event-card';
 
-            const imageSrc = event.image || 'assets/event_thumb.png';
-            const detailLink = event.link || '#';
+            const imageSrc = safeUrl(event.image, SAFE_MEDIA_PROTOCOLS) || 'assets/event_thumb.png';
+            const detailLink = safeUrl(event.link) || '#';
 
             // Build event card with safe DOM methods
             const imgContainer = document.createElement('div');
@@ -86,15 +176,14 @@ function renderSite(data) {
     // About
     const aboutText = document.getElementById('about-text');
     if (aboutText && data.sections && data.sections.about) {
-        aboutText.innerHTML = data.sections.about.content;
+        setSanitizedHtml(aboutText, data.sections.about.content);
     }
 
     const leaders = document.getElementById('about-leaders');
     if (leaders && data.siteConfig && data.siteConfig.leaders) {
-        leaders.innerHTML = data.siteConfig.leaders;
+        setSanitizedHtml(leaders, data.siteConfig.leaders);
     }
 
-    // Activities
     // Activities
     const actContainer = document.getElementById('reports-container') || document.getElementById('activities-container');
     const prContainer = document.getElementById('pr-video-container');
@@ -103,33 +192,54 @@ function renderSite(data) {
     if (data.activities) {
 
         // Render PR Video if available
-        if (prContainer && data.activities.prVideoUrl) {
-            prContainer.innerHTML = `
-                <div class="activity-video-container">
-                    <iframe src="${data.activities.prVideoUrl}" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-                </div>
-            `;
+        const videoUrl = safeYouTubeEmbedUrl(data.activities.prVideoUrl);
+        if (prContainer && videoUrl) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'activity-video-container';
+            const iframe = document.createElement('iframe');
+            iframe.src = videoUrl;
+            iframe.title = 'YouTube video player';
+            iframe.setAttribute('frameborder', '0');
+            iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+            iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+            iframe.setAttribute('allowfullscreen', '');
+            wrapper.appendChild(iframe);
+            prContainer.replaceChildren(wrapper);
         }
 
         if (actContainer && data.activities.items) {
-            actContainer.innerHTML = '';
+            actContainer.replaceChildren();
             data.activities.items.forEach(act => {
                 const div = document.createElement('div');
                 div.className = 'activity-item';
 
-                let linkHtml = '';
-                if (act.link) {
-                    linkHtml = `<div class="read-more-wrapper"><a href="${act.link}" class="read-more" target="_blank" rel="noopener noreferrer">詳細を見る</a></div>`;
+                const dateEl = document.createElement('div');
+                dateEl.className = 'activity-date';
+                dateEl.textContent = act.date || '';
+
+                const body = document.createElement('div');
+                body.className = 'activity-body';
+
+                const titleEl = document.createElement('h3');
+                titleEl.className = 'activity-title';
+                titleEl.textContent = act.title || '';
+
+                const contentEl = document.createElement('div');
+                contentEl.className = 'activity-content';
+                setSanitizedHtml(contentEl, (act.content || '').replace(/\n/g, '<br>'));
+
+                body.appendChild(titleEl);
+                body.appendChild(contentEl);
+
+                if (safeUrl(act.link)) {
+                    const linkWrapper = document.createElement('div');
+                    linkWrapper.className = 'read-more-wrapper';
+                    linkWrapper.appendChild(createExternalLink(act.link, '詳細を見る', 'read-more'));
+                    body.appendChild(linkWrapper);
                 }
 
-                div.innerHTML = `
-                    <div class="activity-date">${act.date || ''}</div>
-                    <div class="activity-body">
-                        <h3 class="activity-title">${act.title || ''}</h3>
-                        <div class="activity-content">${(act.content || '').replace(/\n/g, '<br>')}</div>
-                        ${linkHtml}
-                    </div>
-                `;
+                div.appendChild(dateEl);
+                div.appendChild(body);
                 actContainer.appendChild(div);
             });
         }
@@ -142,24 +252,14 @@ function renderSite(data) {
                 const grid = document.createElement('div');
                 grid.className = 'media-links-grid';
                 data.activities.media.forEach(m => {
-                    const a = document.createElement('a');
-                    a.className = 'link-card';
-                    a.href = m.url;
-                    a.target = '_blank';
-                    a.rel = 'noopener noreferrer';
-                    a.textContent = m.title;
+                    const a = createExternalLink(m.url, m.title, 'link-card');
                     grid.appendChild(a);
                 });
                 mediaContainer.appendChild(grid);
             } else {
                 // For the new activities.html, just use the grid directly
                 data.activities.media.forEach(m => {
-                    const a = document.createElement('a');
-                    a.className = 'link-card';
-                    a.href = m.url;
-                    a.target = '_blank';
-                    a.rel = 'noopener noreferrer';
-                    a.textContent = m.title;
+                    const a = createExternalLink(m.url, m.title, 'link-card');
                     mediaContainer.appendChild(a);
                 });
             }
@@ -188,12 +288,7 @@ function renderSite(data) {
             gridDiv.className = 'media-links-grid';
 
             categoryObj.items.forEach(linkObj => {
-                const a = document.createElement('a');
-                a.className = 'link-card';
-                a.href = linkObj.url;
-                a.target = '_blank';
-                a.rel = 'noopener noreferrer';
-                a.textContent = linkObj.title;
+                const a = createExternalLink(linkObj.url, linkObj.title, 'link-card');
                 gridDiv.appendChild(a);
             });
 
@@ -243,15 +338,16 @@ function renderEventPage(data) {
 
     const linkContainer = document.getElementById('event-link-container');
     const eventLink = document.getElementById('event-link');
-    if (event.link) {
-        eventLink.href = event.link;
+    if (safeUrl(event.link)) {
+        eventLink.href = safeUrl(event.link);
     } else {
         linkContainer.style.display = 'none';
     }
 
     const heroImage = document.getElementById('event-hero-image');
-    if (event.image) {
-        heroImage.src = event.image;
+    const eventImage = safeUrl(event.image, SAFE_MEDIA_PROTOCOLS);
+    if (eventImage) {
+        heroImage.src = eventImage;
     }
 
     // Show content
@@ -260,7 +356,7 @@ function renderEventPage(data) {
 
     // Update Meta Tags for Rich Links (OGP/Twitter)
     const pageUrl = window.location.href;
-    const absImage = event.image ? new URL(event.image, window.location.origin).href : 'https://explayground.com/assets/event_thumb.png';
+    const absImage = eventImage ? new URL(eventImage, window.location.origin).href : 'https://explayground.com/assets/event_thumb.png';
 
     const setMeta = (id, content) => {
         const el = document.getElementById(id);
