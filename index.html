@@ -67,12 +67,17 @@
         <div class="logo">
             <img src="assets/favicon.png" alt="TGμ Logo" style="height: 40px; width: auto;">
         </div>
-        <nav>
+        <button class="nav-toggle" type="button" aria-label="メニューを開く" aria-expanded="false" aria-controls="site-nav">
+            <span class="nav-toggle-bar"></span>
+            <span class="nav-toggle-bar"></span>
+            <span class="nav-toggle-bar"></span>
+        </button>
+        <nav id="site-nav" aria-label="サイト内メニュー">
             <ul>
                 <li><a href="#top">トップ</a></li>
                 <li><a href="#news">ニュース</a></li>
+                <li><a href="#activities">活動実績</a></li>
                 <li><a href="#about">私たちについて</a></li>
-                <li><a href="activities.html">活動実績 / リンク</a></li>
                 <li><a href="#contact">お問い合わせ</a></li>
             </ul>
         </nav>
@@ -107,6 +112,21 @@
             <div id="events-container" class="events-grid">
                 <!-- Events will be injected here by app.js -->
             </div>
+        </div>
+    </section>
+
+    <!-- Activities Summary Section -->
+    <section id="activities" class="section border-top">
+        <div class="container -max-1200">
+            <div class="section-header">
+                <h2 class="section-title">活動実績</h2>
+                <p class="section-subtitle">ACTIVITIES</p>
+                <div class="title-decor"></div>
+            </div>
+            <ul id="activities-summary" class="activity-summary-list">
+                <!-- Latest activities injected here by app.js -->
+            </ul>
+            <a href="activities.html#reports-section" class="button activity-summary-more">活動実績をすべて見る</a>
         </div>
     </section>
 

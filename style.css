@@ -108,9 +108,46 @@ nav a:hover::after {
     width: 100%;
 }
 
+/* Menu button: shown only on tablet / phone (see Responsive) */
+.nav-toggle {
+    display: none;
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    flex-direction: column;
+    justify-content: space-between;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.nav-toggle-bar {
+    display: block;
+    width: 100%;
+    height: 2px;
+    background: var(--text-color);
+    border-radius: 2px;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+header.nav-open .nav-toggle-bar:nth-child(1) {
+    transform: translateY(10px) rotate(45deg);
+}
+
+header.nav-open .nav-toggle-bar:nth-child(2) {
+    opacity: 0;
+}
+
+header.nav-open .nav-toggle-bar:nth-child(3) {
+    transform: translateY(-10px) rotate(-45deg);
+}
+
 /* Hero Section */
 .hero {
     height: 100vh;
+    height: 100svh; /* excludes the mobile browser's address bar */
+    min-height: 480px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -265,7 +302,7 @@ nav a:hover::after {
 /* Events Grid */
 .events-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
     gap: 40px;
 }
 
@@ -416,6 +453,99 @@ nav a:hover::after {
     font-size: 1rem;
     color: var(--text-muted);
     line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+/* Activities page: in-page links, blocks and headings */
+.page-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    max-width: 800px;
+    margin: 30px auto 0;
+    padding: 0 20px;
+}
+
+.page-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 20px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: #fff;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.page-nav a:hover {
+    border-color: var(--accent-color);
+}
+
+.activity-block {
+    margin-bottom: 60px;
+    scroll-margin-top: 90px;
+}
+
+.block-title {
+    font-size: 1.5rem;
+    font-weight: 900;
+    margin-bottom: 20px;
+    padding-left: 14px;
+    border-left: 4px solid var(--accent-color);
+    line-height: 1.4;
+}
+
+.border-top-spaced {
+    padding-top: 60px;
+    border-top: 1px solid var(--border-color);
+}
+
+/* Top page: latest activities, one line each */
+.activity-summary-list {
+    list-style: none;
+    max-width: 900px;
+    margin: 0 auto 50px;
+    border-top: 1px solid var(--border-color);
+}
+
+.activity-summary-item {
+    display: grid;
+    grid-template-columns: 11em 1fr;
+    gap: 20px;
+    align-items: baseline;
+    padding: 20px 4px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.activity-summary-date {
+    font-family: var(--font-display);
+    color: var(--accent-color);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.activity-summary-title {
+    font-weight: 700;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+a.activity-summary-title::after {
+    content: '↗';
+    margin-left: 6px;
+    font-size: 0.85em;
+    color: var(--text-muted);
+}
+
+.activity-summary-more {
+    display: table;
+}
+
+section[id] {
+    scroll-margin-top: 70px;
 }
 
 .media-container-wrapper {
@@ -433,7 +563,7 @@ nav a:hover::after {
 
 .media-links-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
     gap: 15px;
 }
 
@@ -473,6 +603,7 @@ nav a:hover::after {
     color: var(--text-muted);
     line-height: 1.9;
     margin-bottom: 30px;
+    overflow-wrap: anywhere;
 }
 
 .about-leaders {
@@ -615,10 +746,60 @@ footer {
 }
 
 /* Responsive */
+@media (max-width: 1100px) {
+    nav ul {
+        gap: 24px;
+    }
+}
+
+/* Tablet and phone: the header nav becomes a drop-down opened by the menu button */
+@media (max-width: 900px) {
+    .nav-toggle {
+        display: flex;
+        margin-left: auto; /* keep the button at the right edge */
+    }
+
+    nav ul {
+        display: none;
+    }
+
+    header.nav-open nav ul {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        padding: 8px 0;
+        background: #fff;
+        border-bottom: 1px solid var(--border-color);
+        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.08);
+        max-height: calc(100vh - 64px);
+        overflow-y: auto;
+    }
+
+    header.nav-open nav a {
+        display: block;
+        padding: 14px 5%;
+        font-size: 1rem;
+    }
+
+    nav a::after {
+        display: none;
+    }
+}
+
 @media (max-width: 992px) {
     .about-grid {
         grid-template-columns: 1fr;
         gap: 40px;
+    }
+
+    .about-image-wrapper {
+        max-width: 420px;
+        width: 100%;
+        margin: 0 auto;
     }
 
     .hero h1 {
@@ -626,7 +807,7 @@ footer {
     }
 
     .events-grid {
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
         gap: 30px;
     }
 }
@@ -644,8 +825,30 @@ footer {
         padding: 10px 5%;
     }
 
-    nav ul {
-        display: none;
+    .activity-summary-item {
+        grid-template-columns: 1fr;
+        gap: 4px;
+        padding: 16px 4px;
+    }
+
+    .block-title {
+        font-size: 1.25rem;
+    }
+
+    .activity-block {
+        margin-bottom: 40px;
+    }
+
+    .border-top-spaced {
+        padding-top: 40px;
+    }
+
+    .activity-item {
+        padding: 20px;
+    }
+
+    .page-header .page-title {
+        font-size: 2rem;
     }
 
     .section {
@@ -704,7 +907,25 @@ footer {
     }
 
     /* Increase implicit touch targets on phones */
-    .read-more, .back-link, .admin-link, nav ul li a {
+    .section-title,
+    .page-header .page-title {
+        font-size: 1.7rem;
+    }
+
+    .section-header {
+        margin-bottom: 40px;
+    }
+
+    .about-text {
+        font-size: 1rem;
+    }
+
+    .page-nav a {
+        padding: 8px 16px;
+        font-size: 0.85rem;
+    }
+
+    .read-more, .back-link, .admin-link {
         padding: 12px 5px;
         display: inline-block;
         min-height: 48px;

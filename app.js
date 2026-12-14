@@ -1,11 +1,41 @@
 document.addEventListener('DOMContentLoaded', () => {
+    initNavToggle();
     fetchData();
 });
+
+// Mobile / tablet menu: the toggle button opens and closes the header nav.
+function initNavToggle() {
+    const header = document.querySelector('header');
+    const toggle = document.querySelector('.nav-toggle');
+    const nav = document.getElementById('site-nav');
+    if (!header || !toggle || !nav) return;
+
+    const setOpen = (open) => {
+        header.classList.toggle('nav-open', open);
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.setAttribute('aria-label', open ? 'メニューを閉じる' : 'メニューを開く');
+    };
+
+    toggle.addEventListener('click', () => setOpen(!header.classList.contains('nav-open')));
+    nav.addEventListener('click', (e) => {
+        if (e.target.closest('a')) setOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && header.classList.contains('nav-open')) {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+    document.addEventListener('click', (e) => {
+        if (header.classList.contains('nav-open') && !header.contains(e.target)) setOpen(false);
+    });
+}
 
 // ============================================================
 // Security helpers: everything in data.json is treated as untrusted.
 // ============================================================
 
+const ACTIVITY_SUMMARY_COUNT = 5;
 const SAFE_LINK_PROTOCOLS = ['http:', 'https:', 'mailto:'];
 const SAFE_MEDIA_PROTOCOLS = ['http:', 'https:'];
 
@@ -184,6 +214,33 @@ function renderSite(data) {
         setSanitizedHtml(leaders, data.siteConfig.leaders);
     }
 
+    // Activities summary on the top page: latest items, date + title only
+    const summaryList = document.getElementById('activities-summary');
+    if (summaryList && data.activities && Array.isArray(data.activities.items)) {
+        summaryList.replaceChildren();
+        data.activities.items.slice(0, ACTIVITY_SUMMARY_COUNT).forEach(act => {
+            const li = document.createElement('li');
+            li.className = 'activity-summary-item';
+
+            const dateEl = document.createElement('span');
+            dateEl.className = 'activity-summary-date';
+            dateEl.textContent = act.date || '';
+
+            const link = safeUrl(act.link);
+            const titleEl = link
+                ? createExternalLink(link, act.title || '', 'activity-summary-title')
+                : document.createElement('span');
+            if (!link) {
+                titleEl.className = 'activity-summary-title';
+                titleEl.textContent = act.title || '';
+            }
+
+            li.appendChild(dateEl);
+            li.appendChild(titleEl);
+            summaryList.appendChild(li);
+        });
+    }
+
     // Activities
     const actContainer = document.getElementById('reports-container') || document.getElementById('activities-container');
     const prContainer = document.getElementById('pr-video-container');
@@ -348,6 +405,7 @@ function renderEventPage(data) {
     const eventImage = safeUrl(event.image, SAFE_MEDIA_PROTOCOLS);
     if (eventImage) {
         heroImage.src = eventImage;
+        heroImage.alt = event.title || '';
     }
 
     // Show content
