@@ -356,7 +356,7 @@ function renderEventPage(data) {
 
     // Update Meta Tags for Rich Links (OGP/Twitter)
     const pageUrl = window.location.href;
-    const absImage = eventImage ? new URL(eventImage, window.location.origin).href : 'https://explayground.com/assets/event_thumb.png';
+    const absImage = eventImage ? new URL(eventImage, window.location.origin).href : 'https://tgmu.vercel.app/assets/event_thumb.png';
 
     const setMeta = (id, content) => {
         const el = document.getElementById(id);
